@@ -80,6 +80,10 @@ label{display:block;font-size:13px;color:var(--gris);margin:10px 0 4px}
   <h2 id="titreForm">Nouvelle ferme</h2>
   <label>Nom de la ferme *</label><input id="fNom">
   <div class="deux">
+    <div><label>Code client</label><input id="fCode" autocapitalize="characters"></div>
+    <div><label>Nom client</label><input id="fNomClient"></div>
+  </div>
+  <div class="deux">
     <div><label>Localité / douar</label><input id="fLocalite"></div>
     <div><label>Contact sur place</label><input id="fContact"></div>
   </div>
@@ -111,7 +115,7 @@ label{display:block;font-size:13px;color:var(--gris);margin:10px 0 4px}
   <div id="menuAdmin" style="display:none">
     <button class="btn sec bloc" id="mExportJson">📤 Partager la liste (fermes.json)</button>
     <button class="btn sec bloc" id="mExportCsv">📤 Partager en CSV (Excel)</button>
-    <div class="petit">CSV : nom;localite;contact;telephone;reperes;lat;lng<br>Pour mettre à jour les livreurs : partagez la liste (WhatsApp…), ils l'ouvrent avec « Importer une liste ».</div>
+    <div class="petit">CSV : nom;localite;contact;telephone;reperes;lat;lng;code_client;nom_client<br>Pour mettre à jour les livreurs : partagez la liste (WhatsApp…), ils l'ouvrent avec « Importer une liste ».</div>
   </div>
   <button class="btn sec bloc" id="mFermer">Fermer</button>
 </div></dialog>
@@ -166,14 +170,15 @@ function suivi(f) { return distanceKm(position, [f.lat, f.lng]); }
 // ====== Liste ======
 function afficherListe() {
   const q = $("recherche").value.trim().toLowerCase();
-  let liste = fermes.filter(f => !q || [f.nom, f.localite, f.contact, f.reperes].join(" ").toLowerCase().includes(q));
+  let liste = fermes.filter(f => !q || [f.nom, f.code, f.nomClient, f.localite, f.contact, f.reperes].join(" ").toLowerCase().includes(q));
   if (position) liste.sort((a, b) => suivi(a) - suivi(b));
   else liste.sort((a, b) => (a.nom || "").localeCompare(b.nom || "", "fr"));
   $("vueListe").innerHTML = liste.length ? liste.map(f => `
     <div class="ferme" data-id="${esc(f.id)}">
       <div class="info">
         <div class="nom" dir="auto">${esc(f.nom)}</div>
-        <div class="sous" dir="auto">${esc([f.localite, f.contact].filter(Boolean).join(" · "))}</div>
+        <div class="sous" dir="auto">${esc([f.code ? "Code " + f.code : "", f.localite, f.contact].filter(Boolean).join(" · "))}</div>
+        ${f.nomClient ? `<div class="sous" dir="auto">🏷 ${esc(f.nomClient)}</div>` : ""}
         ${position ? `<div class="dist">${suivi(f).toFixed(1)} km</div>` : ""}
       </div>
       <a class="btn" href="${lienGoogle(f)}" target="_blank" rel="noopener" data-nav="1">Y aller</a>
@@ -192,6 +197,7 @@ function ouvrirFiche(id) {
   $("contenuFiche").innerHTML = `
     <h2 dir="auto">${esc(f.nom)}</h2>
     <div class="ligne" dir="auto">${esc(f.localite || "")}${d}</div>
+    ${(f.nomClient || f.code) ? `<div class="ligne" dir="auto">🏷 <b>Client :</b> ${esc(f.nomClient || "")}${f.code ? ` (code <b>${esc(f.code)}</b>)` : ""}</div>` : ""}
     ${f.contact || f.tel ? `<div class="ligne" dir="auto">👤 ${esc(f.contact || "")} ${f.tel ? `· <a href="tel:${esc(f.tel)}">${esc(f.tel)}</a>` : ""}</div>` : ""}
     ${f.reperes ? `<div class="repères" dir="auto">${esc(f.reperes)}</div>` : ""}
     <a class="btn bloc" href="${lienGoogle(f)}" target="_blank" rel="noopener">🧭 Itinéraire (Google Maps)</a>
@@ -253,7 +259,7 @@ function placerPick(lat, lng, centrer) {
 function ouvrirForm(f) {
   enEdition = f ? f.id : null;
   $("titreForm").textContent = f ? "Modifier la ferme" : "Nouvelle ferme";
-  $("fNom").value = f?.nom || ""; $("fLocalite").value = f?.localite || ""; $("fContact").value = f?.contact || "";
+  $("fNom").value = f?.nom || ""; $("fCode").value = f?.code || ""; $("fNomClient").value = f?.nomClient || ""; $("fLocalite").value = f?.localite || ""; $("fContact").value = f?.contact || "";
   $("fTel").value = f?.tel || ""; $("fReperes").value = f?.reperes || "";
   $("fLat").value = f?.lat ?? ""; $("fLng").value = f?.lng ?? ""; $("fColle").value = "";
   $("dlgForm").showModal();
@@ -281,7 +287,7 @@ $("btnSauver").onclick = () => {
   const lat = parseFloat($("fLat").value.replace(",", ".")), lng = parseFloat($("fLng").value.replace(",", "."));
   if (!nom) return alert("Le nom est obligatoire.");
   if (isNaN(lat) || isNaN(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return alert("Position GPS invalide.");
-  const f = { id: enEdition || uid(), nom, localite: $("fLocalite").value.trim(), contact: $("fContact").value.trim(), tel: $("fTel").value.trim(), reperes: $("fReperes").value.trim(), lat, lng };
+  const f = { id: enEdition || uid(), nom, code: $("fCode").value.trim(), nomClient: $("fNomClient").value.trim(), localite: $("fLocalite").value.trim(), contact: $("fContact").value.trim(), tel: $("fTel").value.trim(), reperes: $("fReperes").value.trim(), lat, lng };
   const i = fermes.findIndex(x => x.id === f.id);
   if (i >= 0) fermes[i] = f; else fermes.push(f);
   sauverLocal(); $("dlgForm").close(); rafraichir();
@@ -322,10 +328,10 @@ async function telecharger(nom, contenu, type) {
   a.download = nom; document.body.appendChild(a); a.click(); a.remove();
 }
 $("mExportJson").onclick = () => telecharger("fermes.json", JSON.stringify(fermes, null, 2), "application/json");
-const COLS = ["nom", "localite", "contact", "tel", "reperes", "lat", "lng"];
+const COLS = ["nom", "localite", "contact", "tel", "reperes", "lat", "lng", "code", "nomClient"];
 $("mExportCsv").onclick = () => {
   const cell = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
-  const lignes = [["nom","localite","contact","telephone","reperes","lat","lng"].join(";"), ...fermes.map(f => COLS.map(c => cell(f[c])).join(";"))];
+  const lignes = [["nom","localite","contact","telephone","reperes","lat","lng","code_client","nom_client"].join(";"), ...fermes.map(f => COLS.map(c => cell(f[c])).join(";"))];
   telecharger("fermes.csv", "\ufeff" + lignes.join("\r\n"), "text/csv;charset=utf-8");
 };
 $("mImportCsv").onclick = () => $("fichierCsv").click();
@@ -352,16 +358,16 @@ $("fichierCsv").addEventListener("change", async e => {
     const ok = data.filter(f => f && f.nom && !isNaN(parseFloat(f.lat)) && !isNaN(parseFloat(f.lng)));
     if (!ok.length) return alert("Aucune ferme valide dans ce fichier.");
     if (!confirm(`Remplacer la liste actuelle par ces ${ok.length} ferme(s) ?`)) return;
-    fermes = ok.map(f => ({ id: f.id || uid(), nom: f.nom, localite: f.localite || "", contact: f.contact || "", tel: f.tel || "", reperes: f.reperes || "", lat: parseFloat(f.lat), lng: parseFloat(f.lng) }));
+    fermes = ok.map(f => ({ id: f.id || uid(), nom: f.nom, code: f.code || "", nomClient: f.nomClient || "", localite: f.localite || "", contact: f.contact || "", tel: f.tel || "", reperes: f.reperes || "", lat: parseFloat(f.lat), lng: parseFloat(f.lng) }));
     sauverLocal(); rafraichir(); $("dlgMenu").close(); return;
   }
   const rows = parseCsv(txt);
   let ajoutees = 0, ignorees = 0;
   rows.slice(1).forEach(r => {
-    const [nom, localite, contact, tel, reperes, lat, lng] = r.map(x => x.trim());
+    const [nom, localite, contact, tel, reperes, lat, lng, code, nomClient] = r.map(x => (x || "").trim());
     const la = parseFloat((lat || "").replace(",", ".")), ln = parseFloat((lng || "").replace(",", "."));
     if (!nom || isNaN(la) || isNaN(ln)) { ignorees++; return; }
-    fermes.push({ id: uid(), nom, localite, contact, tel, reperes, lat: la, lng: ln }); ajoutees++;
+    fermes.push({ id: uid(), nom, code: code || "", nomClient: nomClient || "", localite, contact, tel, reperes, lat: la, lng: ln }); ajoutees++;
   });
   sauverLocal(); rafraichir(); $("dlgMenu").close();
   alert(`${ajoutees} ferme(s) ajoutée(s)${ignorees ? `, ${ignorees} ligne(s) ignorée(s) (nom ou GPS manquant)` : ""}.`);
