@@ -1,0 +1,22 @@
+[
+  {
+    "id": "exemple1",
+    "nom": "Ferme exemple 1",
+    "localite": "Sidi Allal Tazi",
+    "contact": "Contact exemple",
+    "tel": "+212600000000",
+    "reperes": "Exemple : après le pont, piste à droite, portail vert.",
+    "lat": 34.5333,
+    "lng": -6.3167
+  },
+  {
+    "id": "exemple2",
+    "nom": "Ferme exemple 2",
+    "localite": "Souk El Arbaa",
+    "contact": "",
+    "tel": "",
+    "reperes": "",
+    "lat": 34.6833,
+    "lng": -5.9833
+  }
+]

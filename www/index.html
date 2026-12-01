@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2f7d32">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<title>Fermes – Livraisons</title>
+<link rel="stylesheet" href="lib/leaflet.css">
+<style>
+:root{--vert:#2f7d32;--vert-fonce:#1f5a23;--fond:#f4f6f1;--carte:#fff;--texte:#1d2a1d;--gris:#667066;--bord:#dfe5da;--rouge:#c62828}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--fond);color:var(--texte);display:flex;flex-direction:column;-webkit-tap-highlight-color:transparent}
+header{background:var(--vert);color:#fff;padding:calc(env(safe-area-inset-top) + 10px) 14px 10px;display:flex;align-items:center;gap:10px}
+header h1{font-size:18px;margin:0;flex:1}
+header button{background:rgba(255,255,255,.18);color:#fff;border:0;border-radius:8px;padding:8px 10px;font-size:14px}
+.badge-admin{background:#ffb300;color:#3b2a00;font-size:12px;font-weight:700;padding:3px 8px;border-radius:99px;display:none}
+body.admin .badge-admin{display:inline-block}
+.barre{padding:10px 12px;background:#fff;border-bottom:1px solid var(--bord);display:flex;gap:8px}
+.barre input{flex:1;padding:11px 12px;border:1px solid var(--bord);border-radius:10px;font-size:16px}
+.onglets{display:flex;background:#fff;border-bottom:1px solid var(--bord)}
+.onglets button{flex:1;padding:12px;border:0;background:none;font-size:15px;color:var(--gris);border-bottom:3px solid transparent}
+.onglets button.actif{color:var(--vert);border-color:var(--vert);font-weight:600}
+main{flex:1;min-height:0;position:relative}
+#vueListe{height:100%;overflow:auto;padding:10px 12px 90px}
+#vueCarte{height:100%;display:none}
+#map{height:100%;width:100%}
+.ferme{background:var(--carte);border:1px solid var(--bord);border-radius:12px;padding:12px;margin-bottom:10px;display:flex;gap:10px;align-items:center}
+.ferme .info{flex:1;min-width:0}
+.ferme .nom{font-weight:600;font-size:16px}
+.ferme .sous{color:var(--gris);font-size:13px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ferme .dist{font-size:12px;color:var(--vert-fonce);font-weight:600;margin-top:4px}
+.btn{border:0;border-radius:10px;padding:11px 14px;font-size:15px;font-weight:600;background:var(--vert);color:#fff}
+.btn.sec{background:#e8eee4;color:var(--vert-fonce)}
+.btn.danger{background:#fdeaea;color:var(--rouge)}
+.btn.bloc{display:block;width:100%;text-align:center;text-decoration:none;margin-top:8px}
+.vide{text-align:center;color:var(--gris);padding:40px 20px}
+.fab{position:absolute;right:16px;bottom:calc(env(safe-area-inset-bottom) + 16px);width:56px;height:56px;border-radius:50%;border:0;background:var(--vert);color:#fff;font-size:30px;box-shadow:0 4px 12px rgba(0,0,0,.3);display:none;z-index:500}
+body.admin .fab{display:block}
+dialog{border:0;border-radius:16px;padding:0;width:min(560px,94vw);max-height:92vh}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+.dlg{padding:16px;overflow:auto;max-height:92vh}
+.dlg h2{margin:0 0 4px;font-size:20px}
+.dlg .ligne{color:var(--gris);font-size:14px;margin:6px 0}
+.dlg .repères{background:#f4f6f1;border-radius:10px;padding:10px;margin:10px 0;white-space:pre-wrap;font-size:15px}
+.dlg .actions{display:flex;gap:8px;margin-top:8px}
+.dlg .actions>*{flex:1}
+label{display:block;font-size:13px;color:var(--gris);margin:10px 0 4px}
+.dlg input,.dlg textarea{width:100%;padding:11px;border:1px solid var(--bord);border-radius:10px;font-size:16px;font-family:inherit}
+.dlg textarea{min-height:70px}
+.deux{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#mapPick{height:200px;border-radius:10px;margin-top:8px;border:1px solid var(--bord)}
+.petit{font-size:12px;color:var(--gris);margin-top:4px}
+</style>
+</head>
+<body>
+<header>
+  <h1>🌾 Fermes</h1>
+  <span class="badge-admin">ADMIN</span>
+  <button id="btnMenu" aria-label="Menu">⋮</button>
+</header>
+<div class="barre"><input id="recherche" type="search" placeholder="Rechercher une ferme, un douar, un contact…"></div>
+<div class="onglets">
+  <button id="tabListe" class="actif">Liste</button>
+  <button id="tabCarte">Carte</button>
+</div>
+<main>
+  <div id="vueListe"></div>
+  <div id="vueCarte"><div id="map"></div></div>
+  <button class="fab" id="btnAjout" aria-label="Ajouter une ferme">+</button>
+</main>
+
+<!-- Fiche ferme -->
+<dialog id="dlgFiche"><div class="dlg" id="contenuFiche"></div></dialog>
+
+<!-- Formulaire admin -->
+<dialog id="dlgForm"><div class="dlg">
+  <h2 id="titreForm">Nouvelle ferme</h2>
+  <label>Nom de la ferme *</label><input id="fNom">
+  <div class="deux">
+    <div><label>Localité / douar</label><input id="fLocalite"></div>
+    <div><label>Contact sur place</label><input id="fContact"></div>
+  </div>
+  <label>Téléphone</label><input id="fTel" type="tel" inputmode="tel">
+  <label>Repères et instructions d'accès</label>
+  <textarea id="fReperes" placeholder="Ex : après le pont, piste à droite, portail vert…"></textarea>
+  <label>Position GPS *</label>
+  <div class="deux">
+    <input id="fLat" placeholder="Latitude" inputmode="decimal">
+    <input id="fLng" placeholder="Longitude" inputmode="decimal">
+  </div>
+  <input id="fColle" style="margin-top:8px" placeholder="Ou collez un lien Google Maps / « 34.26, -6.58 »">
+  <div class="actions"><button class="btn sec" id="btnMaPos" type="button">📍 Ma position</button></div>
+  <div class="petit">Vous pouvez aussi toucher la carte pour placer la ferme.</div>
+  <div id="mapPick"></div>
+  <div class="actions" style="margin-top:14px">
+    <button class="btn sec" id="btnAnnuler" type="button">Annuler</button>
+    <button class="btn" id="btnSauver" type="button">Enregistrer</button>
+  </div>
+</div></dialog>
+
+<!-- Menu -->
+<dialog id="dlgMenu"><div class="dlg">
+  <h2>Menu</h2>
+  <button class="btn sec bloc" id="mImportCsv">⬆ Importer une liste (fichier .json ou .csv)</button>
+  <button class="btn sec bloc" id="mReset">↺ Revenir à la liste d'origine</button>
+  <input type="file" id="fichierCsv" hidden>
+  <button class="btn sec bloc" id="mAdmin"></button>
+  <div id="menuAdmin" style="display:none">
+    <button class="btn sec bloc" id="mExportJson">📤 Partager la liste (fermes.json)</button>
+    <button class="btn sec bloc" id="mExportCsv">📤 Partager en CSV (Excel)</button>
+    <div class="petit">CSV : nom;localite;contact;telephone;reperes;lat;lng<br>Pour mettre à jour les livreurs : partagez la liste (WhatsApp…), ils l'ouvrent avec « Importer une liste ».</div>
+  </div>
+  <button class="btn sec bloc" id="mFermer">Fermer</button>
+</div></dialog>
+
+<script src="lib/leaflet.js"></script>
+<script>
+// ====== Réglages ======
+const CODE_ADMIN = "1234"; // À CHANGER. Protection simple, côté appareil (voir README).
+const CENTRE_DEFAUT = [34.26, -6.58]; // Kénitra / Gharb
+const CLE_LOCAL = "fermes_local_v1";
+const CLE_ADMIN = "fermes_admin_actif";
+
+// ====== État ======
+let fermes = [];
+let position = null; // position du livreur
+let admin = localStorage.getItem(CLE_ADMIN) === "1";
+let enEdition = null; // id en cours d'édition
+let carte, couche, cartePick, markerPick;
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+// ====== Données ======
+async function charger() {
+  const local = localStorage.getItem(CLE_LOCAL);
+  if (local) { try { fermes = JSON.parse(local); return; } catch {} }
+  try {
+    const r = await fetch("fermes.json", { cache: "no-cache" });
+    fermes = (await r.json()).map(f => ({ id: f.id || uid(), ...f }));
+  } catch { fermes = []; }
+}
+function sauverLocal() { localStorage.setItem(CLE_LOCAL, JSON.stringify(fermes)); }
+
+// ====== Utilitaires ======
+function distanceKm(a, b) {
+  const R = 6371, rad = x => x * Math.PI / 180;
+  const dLat = rad(b[0] - a[0]), dLng = rad(b[1] - a[1]);
+  const h = Math.sin(dLat/2)**2 + Math.cos(rad(a[0])) * Math.cos(rad(b[0])) * Math.sin(dLng/2)**2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+function lienGoogle(f) { return `https://www.google.com/maps/dir/?api=1&destination=${f.lat},${f.lng}&travelmode=driving`; }
+function lienWaze(f) { return `https://waze.com/ul?ll=${f.lat},${f.lng}&navigate=yes`; }
+function parseCoords(txt) {
+  if (!txt) return null;
+  let m = txt.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/) || txt.match(/[?&]q=(-?\d+\.\d+),(-?\d+\.\d+)/) ||
+          txt.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/) || txt.match(/(-?\d{1,2}\.\d+)\s*[,; ]\s*(-?\d{1,3}\.\d+)/);
+  return m ? [parseFloat(m[1]), parseFloat(m[2])] : null;
+}
+function suivi(f) { return distanceKm(position, [f.lat, f.lng]); }
+
+// ====== Liste ======
+function afficherListe() {
+  const q = $("recherche").value.trim().toLowerCase();
+  let liste = fermes.filter(f => !q || [f.nom, f.localite, f.contact, f.reperes].join(" ").toLowerCase().includes(q));
+  if (position) liste.sort((a, b) => suivi(a) - suivi(b));
+  else liste.sort((a, b) => (a.nom || "").localeCompare(b.nom || "", "fr"));
+  $("vueListe").innerHTML = liste.length ? liste.map(f => `
+    <div class="ferme" data-id="${esc(f.id)}">
+      <div class="info">
+        <div class="nom" dir="auto">${esc(f.nom)}</div>
+        <div class="sous" dir="auto">${esc([f.localite, f.contact].filter(Boolean).join(" · "))}</div>
+        ${position ? `<div class="dist">${suivi(f).toFixed(1)} km</div>` : ""}
+      </div>
+      <a class="btn" href="${lienGoogle(f)}" target="_blank" rel="noopener" data-nav="1">Y aller</a>
+    </div>`).join("") :
+    `<div class="vide">${fermes.length ? "Aucun résultat." : "Aucune ferme enregistrée."}${admin ? "<br>Touchez + pour en ajouter." : ""}</div>`;
+}
+$("vueListe").addEventListener("click", e => {
+  if (e.target.closest("[data-nav]")) return;
+  const el = e.target.closest(".ferme"); if (el) ouvrirFiche(el.dataset.id);
+});
+
+// ====== Fiche ======
+function ouvrirFiche(id) {
+  const f = fermes.find(x => x.id === id); if (!f) return;
+  const d = position ? ` · ${suivi(f).toFixed(1)} km de vous` : "";
+  $("contenuFiche").innerHTML = `
+    <h2 dir="auto">${esc(f.nom)}</h2>
+    <div class="ligne" dir="auto">${esc(f.localite || "")}${d}</div>
+    ${f.contact || f.tel ? `<div class="ligne" dir="auto">👤 ${esc(f.contact || "")} ${f.tel ? `· <a href="tel:${esc(f.tel)}">${esc(f.tel)}</a>` : ""}</div>` : ""}
+    ${f.reperes ? `<div class="repères" dir="auto">${esc(f.reperes)}</div>` : ""}
+    <a class="btn bloc" href="${lienGoogle(f)}" target="_blank" rel="noopener">🧭 Itinéraire (Google Maps)</a>
+    <a class="btn sec bloc" href="${lienWaze(f)}" target="_blank" rel="noopener">Ouvrir dans Waze</a>
+    <a class="btn sec bloc" href="geo:${f.lat},${f.lng}?q=${f.lat},${f.lng}(${encodeURIComponent(f.nom || "Ferme")})">Ouvrir dans l'appli de cartes</a>
+    ${f.tel ? `<a class="btn sec bloc" href="tel:${esc(f.tel)}">📞 Appeler</a>` : ""}
+    ${admin ? `<div class="actions" style="margin-top:14px"><button class="btn sec" id="bEdit">Modifier</button><button class="btn danger" id="bSuppr">Supprimer</button></div>` : ""}
+    <button class="btn sec bloc" id="bFermeFiche">Fermer</button>`;
+  $("dlgFiche").showModal();
+  $("bFermeFiche").onclick = () => $("dlgFiche").close();
+  if (admin) {
+    $("bEdit").onclick = () => { $("dlgFiche").close(); ouvrirForm(f); };
+    $("bSuppr").onclick = () => {
+      if (confirm(`Supprimer « ${f.nom} » ?`)) { fermes = fermes.filter(x => x.id !== f.id); sauverLocal(); $("dlgFiche").close(); rafraichir(); }
+    };
+  }
+}
+
+// ====== Carte ======
+function initCarte() {
+  if (carte) return;
+  carte = L.map("map").setView(CENTRE_DEFAUT, 10);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(carte);
+  couche = L.layerGroup().addTo(carte);
+}
+function afficherCarte() {
+  initCarte(); couche.clearLayers();
+  const pts = [];
+  fermes.forEach(f => {
+    if (isNaN(f.lat) || isNaN(f.lng)) return;
+    pts.push([f.lat, f.lng]);
+    L.marker([f.lat, f.lng]).addTo(couche).on("click", () => ouvrirFiche(f.id)).bindTooltip(f.nom || "");
+  });
+  if (position) { pts.push(position); L.circleMarker(position, { radius: 8, color: "#1565c0", fillOpacity: .9 }).addTo(couche); }
+  setTimeout(() => { carte.invalidateSize(); if (pts.length) carte.fitBounds(pts, { padding: [40, 40], maxZoom: 14 }); }, 60);
+}
+
+// ====== Onglets ======
+function onglet(nom) {
+  const carteActive = nom === "carte";
+  $("vueListe").style.display = carteActive ? "none" : "block";
+  $("vueCarte").style.display = carteActive ? "block" : "none";
+  $("tabListe").classList.toggle("actif", !carteActive);
+  $("tabCarte").classList.toggle("actif", carteActive);
+  if (carteActive) afficherCarte();
+}
+$("tabListe").onclick = () => onglet("liste");
+$("tabCarte").onclick = () => onglet("carte");
+$("recherche").addEventListener("input", afficherListe);
+function rafraichir() { afficherListe(); if ($("vueCarte").style.display === "block") afficherCarte(); }
+
+// ====== Formulaire admin ======
+function placerPick(lat, lng, centrer) {
+  if (isNaN(lat) || isNaN(lng)) return;
+  $("fLat").value = (+lat).toFixed(6); $("fLng").value = (+lng).toFixed(6);
+  if (markerPick) markerPick.setLatLng([lat, lng]); else markerPick = L.marker([lat, lng]).addTo(cartePick);
+  if (centrer) cartePick.setView([lat, lng], 15);
+}
+function ouvrirForm(f) {
+  enEdition = f ? f.id : null;
+  $("titreForm").textContent = f ? "Modifier la ferme" : "Nouvelle ferme";
+  $("fNom").value = f?.nom || ""; $("fLocalite").value = f?.localite || ""; $("fContact").value = f?.contact || "";
+  $("fTel").value = f?.tel || ""; $("fReperes").value = f?.reperes || "";
+  $("fLat").value = f?.lat ?? ""; $("fLng").value = f?.lng ?? ""; $("fColle").value = "";
+  $("dlgForm").showModal();
+  if (!cartePick) {
+    cartePick = L.map("mapPick").setView(CENTRE_DEFAUT, 10);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(cartePick);
+    cartePick.on("click", e => placerPick(e.latlng.lat, e.latlng.lng, false));
+  }
+  if (markerPick) { cartePick.removeLayer(markerPick); markerPick = null; }
+  setTimeout(() => {
+    cartePick.invalidateSize();
+    if (f && !isNaN(f.lat)) placerPick(f.lat, f.lng, true); else cartePick.setView(position || CENTRE_DEFAUT, position ? 14 : 10);
+  }, 80);
+}
+$("btnAjout").onclick = () => ouvrirForm(null);
+$("btnAnnuler").onclick = () => $("dlgForm").close();
+$("fColle").addEventListener("input", () => { const c = parseCoords($("fColle").value); if (c) placerPick(c[0], c[1], true); });
+["fLat", "fLng"].forEach(i => $(i).addEventListener("change", () => placerPick(parseFloat($("fLat").value.replace(",", ".")), parseFloat($("fLng").value.replace(",", ".")), true)));
+$("btnMaPos").onclick = () => {
+  if (!navigator.geolocation) return alert("Géolocalisation indisponible.");
+  navigator.geolocation.getCurrentPosition(p => placerPick(p.coords.latitude, p.coords.longitude, true), () => alert("Position refusée ou introuvable."), { enableHighAccuracy: true, timeout: 15000 });
+};
+$("btnSauver").onclick = () => {
+  const nom = $("fNom").value.trim();
+  const lat = parseFloat($("fLat").value.replace(",", ".")), lng = parseFloat($("fLng").value.replace(",", "."));
+  if (!nom) return alert("Le nom est obligatoire.");
+  if (isNaN(lat) || isNaN(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return alert("Position GPS invalide.");
+  const f = { id: enEdition || uid(), nom, localite: $("fLocalite").value.trim(), contact: $("fContact").value.trim(), tel: $("fTel").value.trim(), reperes: $("fReperes").value.trim(), lat, lng };
+  const i = fermes.findIndex(x => x.id === f.id);
+  if (i >= 0) fermes[i] = f; else fermes.push(f);
+  sauverLocal(); $("dlgForm").close(); rafraichir();
+};
+
+// ====== Menu / admin / import-export ======
+function majMenu() {
+  $("mAdmin").textContent = admin ? "Quitter le mode admin" : "🔒 Mode admin";
+  $("menuAdmin").style.display = admin ? "block" : "none";
+  document.body.classList.toggle("admin", admin);
+}
+$("btnMenu").onclick = () => { majMenu(); $("dlgMenu").showModal(); };
+$("mFermer").onclick = () => $("dlgMenu").close();
+$("mAdmin").onclick = async () => {
+  if (admin) { admin = false; localStorage.removeItem(CLE_ADMIN); await charger(); }
+  else {
+    const c = prompt("Code administrateur :");
+    if (c === null) return;
+    if (c !== CODE_ADMIN) return alert("Code incorrect.");
+    admin = true; localStorage.setItem(CLE_ADMIN, "1"); await charger();
+  }
+  majMenu(); rafraichir();
+};
+async function telecharger(nom, contenu, type) {
+  const P = window.Capacitor && window.Capacitor.Plugins;
+  if (P && P.Filesystem && P.Share) {
+    try {
+      const r = await P.Filesystem.writeFile({ path: nom, data: contenu, directory: "CACHE", encoding: "utf8" });
+      await P.Share.share({ title: nom, url: r.uri, dialogTitle: "Partager la liste" });
+    } catch (e) {
+      const msg = String((e && e.message) || e);
+      if (!/cancel/i.test(msg)) alert("Partage impossible : " + msg);
+    }
+    return;
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([contenu], { type }));
+  a.download = nom; document.body.appendChild(a); a.click(); a.remove();
+}
+$("mExportJson").onclick = () => telecharger("fermes.json", JSON.stringify(fermes, null, 2), "application/json");
+const COLS = ["nom", "localite", "contact", "tel", "reperes", "lat", "lng"];
+$("mExportCsv").onclick = () => {
+  const cell = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const lignes = [["nom","localite","contact","telephone","reperes","lat","lng"].join(";"), ...fermes.map(f => COLS.map(c => cell(f[c])).join(";"))];
+  telecharger("fermes.csv", "\ufeff" + lignes.join("\r\n"), "text/csv;charset=utf-8");
+};
+$("mImportCsv").onclick = () => $("fichierCsv").click();
+function parseCsv(txt) {
+  const sep = (txt.split("\n")[0].match(/;/g) || []).length >= (txt.split("\n")[0].match(/,/g) || []).length ? ";" : ",";
+  const rows = []; let row = [], cur = "", q = false;
+  for (let i = 0; i < txt.length; i++) {
+    const c = txt[i];
+    if (q) { if (c === '"') { if (txt[i+1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; }
+    else if (c === '"') q = true;
+    else if (c === sep) { row.push(cur); cur = ""; }
+    else if (c === "\n") { row.push(cur); rows.push(row); row = []; cur = ""; }
+    else if (c !== "\r") cur += c;
+  }
+  if (cur || row.length) { row.push(cur); rows.push(row); }
+  return rows.filter(r => r.some(x => x.trim()));
+}
+$("fichierCsv").addEventListener("change", async e => {
+  const fichier = e.target.files[0]; if (!fichier) return;
+  const txt = (await fichier.text()).replace(/^\ufeff/, "");
+  e.target.value = "";
+  if (txt.trim().startsWith("[")) {
+    let data; try { data = JSON.parse(txt); } catch { return alert("Fichier JSON illisible."); }
+    const ok = data.filter(f => f && f.nom && !isNaN(parseFloat(f.lat)) && !isNaN(parseFloat(f.lng)));
+    if (!ok.length) return alert("Aucune ferme valide dans ce fichier.");
+    if (!confirm(`Remplacer la liste actuelle par ces ${ok.length} ferme(s) ?`)) return;
+    fermes = ok.map(f => ({ id: f.id || uid(), nom: f.nom, localite: f.localite || "", contact: f.contact || "", tel: f.tel || "", reperes: f.reperes || "", lat: parseFloat(f.lat), lng: parseFloat(f.lng) }));
+    sauverLocal(); rafraichir(); $("dlgMenu").close(); return;
+  }
+  const rows = parseCsv(txt);
+  let ajoutees = 0, ignorees = 0;
+  rows.slice(1).forEach(r => {
+    const [nom, localite, contact, tel, reperes, lat, lng] = r.map(x => x.trim());
+    const la = parseFloat((lat || "").replace(",", ".")), ln = parseFloat((lng || "").replace(",", "."));
+    if (!nom || isNaN(la) || isNaN(ln)) { ignorees++; return; }
+    fermes.push({ id: uid(), nom, localite, contact, tel, reperes, lat: la, lng: ln }); ajoutees++;
+  });
+  sauverLocal(); rafraichir(); $("dlgMenu").close();
+  alert(`${ajoutees} ferme(s) ajoutée(s)${ignorees ? `, ${ignorees} ligne(s) ignorée(s) (nom ou GPS manquant)` : ""}.`);
+});
+$("mReset").onclick = async () => {
+  if (!confirm("Effacer les modifications locales et recharger fermes.json ?")) return;
+  localStorage.removeItem(CLE_LOCAL); await charger(); rafraichir(); $("dlgMenu").close();
+};
+
+// ====== Démarrage ======
+(async function () {
+  majMenu();
+  await charger();
+  afficherListe();
+  if (navigator.geolocation) navigator.geolocation.getCurrentPosition(p => { position = [p.coords.latitude, p.coords.longitude]; rafraichir(); }, () => {}, { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
+})();
+</script>
+</body>
+</html>
