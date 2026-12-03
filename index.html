@@ -115,7 +115,7 @@ label{display:block;font-size:13px;color:var(--gris);margin:10px 0 4px}
   <div id="menuAdmin" style="display:none">
     <button class="btn sec bloc" id="mExportJson">📤 Partager la liste (fermes.json)</button>
     <button class="btn sec bloc" id="mExportCsv">📤 Partager en CSV (Excel)</button>
-    <div class="petit">CSV : code_client;nom_client;nom;localite;contact;telephone;reperes;lat;lng<br>Pour mettre à jour les livreurs : partagez la liste (WhatsApp…), ils l'ouvrent avec « Importer une liste ».</div>
+    <div class="petit">CSV : code_client;nom_client;nom;localite;contact;telephone;reperes;gps (gps = « 33.998002, -6.748433 » collé depuis Google Maps)<br>Pour mettre à jour les livreurs : partagez la liste (WhatsApp…), ils l'ouvrent avec « Importer une liste ».</div>
   </div>
   <button class="btn sec bloc" id="mFermer">Fermer</button>
 </div></dialog>
@@ -163,7 +163,9 @@ function parseCoords(txt) {
   if (!txt) return null;
   let m = txt.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/) || txt.match(/[?&]q=(-?\d+\.\d+),(-?\d+\.\d+)/) ||
           txt.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/) || txt.match(/(-?\d{1,2}\.\d+)\s*[,; ]\s*(-?\d{1,3}\.\d+)/);
-  return m ? [parseFloat(m[1]), parseFloat(m[2])] : null;
+  if (m) return [parseFloat(m[1]), parseFloat(m[2])];
+  const n = txt.match(/(-?\d{1,2}[.,]\d{3,})\s*[,;]?\s*(-?\d{1,3}[.,]\d{3,})/);
+  return n ? [parseFloat(n[1].replace(",", ".")), parseFloat(n[2].replace(",", "."))] : null;
 }
 function suivi(f) { return distanceKm(position, [f.lat, f.lng]); }
 
@@ -365,14 +367,16 @@ $("fichierCsv").addEventListener("change", async e => {
   const norm = s => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]/g, "");
   const ALIAS = { nom: "nom", nomferme: "nom", ferme: "nom", localite: "localite", douar: "localite", contact: "contact",
     telephone: "tel", tel: "tel", reperes: "reperes", lat: "lat", latitude: "lat", lng: "lng", lon: "lng", long: "lng", longitude: "lng",
-    codeclient: "code", code: "code", nomclient: "nomClient", client: "nomClient" };
+    codeclient: "code", code: "code", nomclient: "nomClient", client: "nomClient",
+    gps: "gps", position: "gps", coordonnees: "gps", coordonnes: "gps", localisation: "gps", lien: "gps", maps: "gps", googlemaps: "gps" };
   let idx = (rows[0] || []).map(c => ALIAS[norm(c)] || null);
-  if (!idx.includes("nom") || !idx.includes("lat") || !idx.includes("lng")) idx = ["code", "nomClient", "nom", "localite", "contact", "tel", "reperes", "lat", "lng"];
+  if (!idx.includes("nom") || !(idx.includes("gps") || (idx.includes("lat") && idx.includes("lng")))) idx = ["code", "nomClient", "nom", "localite", "contact", "tel", "reperes", "lat", "lng"];
   let ajoutees = 0, ignorees = 0;
   rows.slice(1).forEach(r => {
     const o = {}; idx.forEach((k, i) => { if (k && !(k in o)) o[k] = (r[i] || "").trim(); });
-    const la = parseFloat((o.lat || "").replace(",", ".")), ln = parseFloat((o.lng || "").replace(",", "."));
-    if (!o.nom || isNaN(la) || isNaN(ln)) { ignorees++; return; }
+    let la = parseFloat((o.lat || "").replace(",", ".")), ln = parseFloat((o.lng || "").replace(",", "."));
+    if ((isNaN(la) || isNaN(ln)) && o.gps) { const c = parseCoords(o.gps); if (c) { la = c[0]; ln = c[1]; } }
+    if (!o.nom || isNaN(la) || isNaN(ln) || Math.abs(la) > 90 || Math.abs(ln) > 180) { ignorees++; return; }
     fermes.push({ id: uid(), nom: o.nom, code: o.code || "", nomClient: o.nomClient || "", localite: o.localite || "", contact: o.contact || "", tel: o.tel || "", reperes: o.reperes || "", lat: la, lng: ln }); ajoutees++;
   });
   sauverLocal(); rafraichir(); $("dlgMenu").close();
