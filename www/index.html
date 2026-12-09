@@ -29,9 +29,10 @@ main{flex:1;min-height:0;position:relative}
 #map{height:100%;width:100%}
 .ferme{background:var(--carte);border:1px solid var(--bord);border-radius:12px;padding:12px;margin-bottom:10px;display:flex;gap:10px;align-items:center}
 .ferme .info{flex:1;min-width:0}
-.ferme .nom{font-weight:600;font-size:16px}
+.ferme .nom{font-weight:700;font-size:16px}
 .ferme .sous{color:var(--gris);font-size:13px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ferme .dist{font-size:12px;color:var(--vert-fonce);font-weight:600;margin-top:4px}
+a.btn{text-decoration:none}
 .btn{border:0;border-radius:10px;padding:11px 14px;font-size:15px;font-weight:600;background:var(--vert);color:#fff}
 .btn.sec{background:#e8eee4;color:var(--vert-fonce)}
 .btn.danger{background:#fdeaea;color:var(--rouge)}
@@ -53,6 +54,15 @@ label{display:block;font-size:13px;color:var(--gris);margin:10px 0 4px}
 .deux{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 #mapPick{height:200px;border-radius:10px;margin-top:8px;border:1px solid var(--bord)}
 .petit{font-size:12px;color:var(--gris);margin-top:4px}
+.nopos{font-size:12px;font-weight:600;color:#8a5a00;background:#fff3cd;border-radius:8px;padding:6px 8px;white-space:nowrap}
+.alerte{background:#fff3cd;color:#6b4a00;border-radius:10px;padding:10px;margin:10px 0;font-size:14px}
+.btn.wa{background:#25d366;color:#073b1a}
+.acts{display:flex;gap:8px;align-items:stretch}
+.btn.mini{padding:6px 8px;min-width:62px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;font-size:17px}
+.btn.mini small{font-size:10px;font-weight:600}
+#btnSansPos{display:none;border:1px solid var(--bord);background:#fff3cd;color:#6b4a00;border-radius:10px;padding:0 10px;font-size:13px;font-weight:600;white-space:nowrap}
+body.admin #btnSansPos{display:block}
+#btnSansPos.actif{background:#ffb300;color:#3b2a00}
 </style>
 </head>
 <body>
@@ -61,7 +71,7 @@ label{display:block;font-size:13px;color:var(--gris);margin:10px 0 4px}
   <span class="badge-admin">ADMIN</span>
   <button id="btnMenu" aria-label="Menu">⋮</button>
 </header>
-<div class="barre"><input id="recherche" type="search" placeholder="Rechercher une ferme, un douar, un contact…"></div>
+<div class="barre"><input id="recherche" type="search" placeholder="Rechercher une ferme, un client, un code…"><button id="btnSansPos" type="button">📍 À placer</button></div>
 <div class="onglets">
   <button id="tabListe" class="actif">Liste</button>
   <button id="tabCarte">Carte</button>
@@ -78,11 +88,11 @@ label{display:block;font-size:13px;color:var(--gris);margin:10px 0 4px}
 <!-- Formulaire admin -->
 <dialog id="dlgForm"><div class="dlg">
   <h2 id="titreForm">Nouvelle ferme</h2>
-  <label>Nom de la ferme *</label><input id="fNom">
   <div class="deux">
     <div><label>Code client</label><input id="fCode" autocapitalize="characters"></div>
     <div><label>Nom client</label><input id="fNomClient"></div>
   </div>
+  <label>Nom de la ferme</label><input id="fNom">
   <div class="deux">
     <div><label>Localité / douar</label><input id="fLocalite"></div>
     <div><label>Contact sur place</label><input id="fContact"></div>
@@ -90,7 +100,7 @@ label{display:block;font-size:13px;color:var(--gris);margin:10px 0 4px}
   <label>Téléphone</label><input id="fTel" type="tel" inputmode="tel">
   <label>Repères et instructions d'accès</label>
   <textarea id="fReperes" placeholder="Ex : après le pont, piste à droite, portail vert…"></textarea>
-  <label>Position GPS *</label>
+  <label>Position GPS (peut être ajoutée plus tard)</label>
   <div class="deux">
     <input id="fLat" placeholder="Latitude" inputmode="decimal">
     <input id="fLng" placeholder="Longitude" inputmode="decimal">
@@ -108,19 +118,21 @@ label{display:block;font-size:13px;color:var(--gris);margin:10px 0 4px}
 <!-- Menu -->
 <dialog id="dlgMenu"><div class="dlg">
   <h2>Menu</h2>
-  <button class="btn sec bloc" id="mImportCsv">⬆ Importer une liste (fichier .json ou .csv)</button>
+  <button class="btn sec bloc" id="mImportCsv">⬆ Importer une liste (Excel, CSV ou JSON)</button>
   <button class="btn sec bloc" id="mReset">↺ Revenir à la liste d'origine</button>
   <input type="file" id="fichierCsv" hidden>
   <button class="btn sec bloc" id="mAdmin"></button>
   <div id="menuAdmin" style="display:none">
     <button class="btn sec bloc" id="mExportJson">📤 Partager la liste (fermes.json)</button>
     <button class="btn sec bloc" id="mExportCsv">📤 Partager en CSV (Excel)</button>
-    <div class="petit">CSV : nom;localite;contact;telephone;reperes;lat;lng;code_client;nom_client<br>Pour mettre à jour les livreurs : partagez la liste (WhatsApp…), ils l'ouvrent avec « Importer une liste ».</div>
+    <div class="petit">Colonnes Excel/CSV : code_client, nom_client, nom, localite, contact, telephone, reperes, gps (collez « 33.998002, -6.748433 » depuis Google Maps ; le GPS peut rester vide).<br>Pour mettre à jour les livreurs : partagez la liste (WhatsApp…), ils l'ouvrent avec « Importer une liste ».</div>
   </div>
+  <div class="petit" style="text-align:center">Version 1.7 (décembre 2026)</div>
   <button class="btn sec bloc" id="mFermer">Fermer</button>
 </div></dialog>
 
 <script src="lib/leaflet.js"></script>
+<script src="xlsx.mini.min.js"></script>
 <script>
 // ====== Réglages ======
 const CODE_ADMIN = "1234"; // À CHANGER. Protection simple, côté appareil (voir README).
@@ -163,26 +175,53 @@ function parseCoords(txt) {
   if (!txt) return null;
   let m = txt.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/) || txt.match(/[?&]q=(-?\d+\.\d+),(-?\d+\.\d+)/) ||
           txt.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/) || txt.match(/(-?\d{1,2}\.\d+)\s*[,; ]\s*(-?\d{1,3}\.\d+)/);
-  return m ? [parseFloat(m[1]), parseFloat(m[2])] : null;
+  if (m) return [parseFloat(m[1]), parseFloat(m[2])];
+  const n = txt.match(/(-?\d{1,2}[.,]\d{3,})\s*[,;]?\s*(-?\d{1,3}[.,]\d{3,})/);
+  return n ? [parseFloat(n[1].replace(",", ".")), parseFloat(n[2].replace(",", "."))] : null;
 }
-function suivi(f) { return distanceKm(position, [f.lat, f.lng]); }
+const aPos = f => Number.isFinite(f.lat) && Number.isFinite(f.lng);
+const titre = f => f.nomClient || f.nom || f.code || "Sans nom";
+function suivi(f) { return aPos(f) ? distanceKm(position, [f.lat, f.lng]) : Infinity; }
+let filtreSansPos = false;
+function texteDePartage(f) {
+  const l = ["*" + titre(f) + "*"];
+  if (f.code && f.code !== titre(f)) l.push("Code client : " + f.code);
+  if (f.nom && f.nom !== titre(f)) l.push("🌾 Ferme : " + f.nom);
+  if (f.localite) l.push("📍 " + f.localite);
+  if (f.contact || f.tel) l.push("👤 " + [f.contact, f.tel].filter(Boolean).join(" · "));
+  if (f.reperes) l.push("ℹ️ " + f.reperes);
+  if (aPos(f)) l.push("🧭 https://www.google.com/maps?q=" + f.lat + "," + f.lng);
+  return l.join("\n");
+}
 
 // ====== Liste ======
 function afficherListe() {
   const q = $("recherche").value.trim().toLowerCase();
-  let liste = fermes.filter(f => !q || [f.nom, f.code, f.nomClient, f.localite, f.contact, f.reperes].join(" ").toLowerCase().includes(q));
-  if (position) liste.sort((a, b) => suivi(a) - suivi(b));
-  else liste.sort((a, b) => (a.nom || "").localeCompare(b.nom || "", "fr"));
-  $("vueListe").innerHTML = liste.length ? liste.map(f => `
+  const nbSans = fermes.filter(f => !aPos(f)).length;
+  $("btnSansPos").textContent = `📍 À placer (${nbSans})`;
+  $("btnSansPos").classList.toggle("actif", filtreSansPos);
+  const liste = fermes.filter(f => (!q || [f.nom, f.code, f.nomClient, f.localite, f.contact, f.reperes].join(" ").toLowerCase().includes(q)) && (!filtreSansPos || !aPos(f)));
+  liste.sort((a, b) => {
+    if (position && aPos(a) !== aPos(b)) return aPos(a) ? -1 : 1;
+    if (position && aPos(a) && aPos(b)) return suivi(a) - suivi(b);
+    return titre(a).localeCompare(titre(b), "fr");
+  });
+  $("vueListe").innerHTML = liste.length ? liste.map(f => {
+    const t = titre(f);
+    const ligne2 = [f.code && f.code !== t ? "Code " + f.code : "", f.localite, f.contact].filter(Boolean).join(" · ");
+    return `
     <div class="ferme" data-id="${esc(f.id)}">
       <div class="info">
-        <div class="nom" dir="auto">${esc(f.nom)}</div>
-        <div class="sous" dir="auto">${esc([f.code ? "Code " + f.code : "", f.localite, f.contact].filter(Boolean).join(" · "))}</div>
-        ${f.nomClient ? `<div class="sous" dir="auto">🏷 ${esc(f.nomClient)}</div>` : ""}
-        ${position ? `<div class="dist">${suivi(f).toFixed(1)} km</div>` : ""}
+        <div class="nom" dir="auto">${esc(t)}</div>
+        ${ligne2 ? `<div class="sous" dir="auto">${esc(ligne2)}</div>` : ""}
+        ${(f.nom && f.nom !== t) ? `<div class="sous" dir="auto">🌾 ${esc(f.nom)}</div>` : ""}
+        ${position && aPos(f) ? `<div class="dist">${suivi(f).toFixed(1)} km</div>` : ""}
       </div>
-      <a class="btn" href="${lienGoogle(f)}" target="_blank" rel="noopener" data-nav="1">Y aller</a>
-    </div>`).join("") :
+      <div class="acts">
+        ${aPos(f) ? `<a class="btn" href="${lienGoogle(f)}" target="_blank" rel="noopener" data-nav="1">Y aller</a>` : `<span class="nopos">📍 à placer</span>`}
+        <a class="btn wa mini" href="https://wa.me/?text=${encodeURIComponent(texteDePartage(f))}" target="_blank" rel="noopener" data-nav="1" aria-label="Partager sur WhatsApp">💬<small>Partager</small></a>
+      </div>
+    </div>`; }).join("") :
     `<div class="vide">${fermes.length ? "Aucun résultat." : "Aucune ferme enregistrée."}${admin ? "<br>Touchez + pour en ajouter." : ""}</div>`;
 }
 $("vueListe").addEventListener("click", e => {
@@ -193,25 +232,38 @@ $("vueListe").addEventListener("click", e => {
 // ====== Fiche ======
 function ouvrirFiche(id) {
   const f = fermes.find(x => x.id === id); if (!f) return;
-  const d = position ? ` · ${suivi(f).toFixed(1)} km de vous` : "";
+  const d = position && aPos(f) ? ` · ${suivi(f).toFixed(1)} km de vous` : "";
+  const clientTxt = [f.nom && f.nomClient ? f.nomClient : "", f.code ? "code " + f.code : ""].filter(Boolean).join(" · ");
   $("contenuFiche").innerHTML = `
-    <h2 dir="auto">${esc(f.nom)}</h2>
-    <div class="ligne" dir="auto">${esc(f.localite || "")}${d}</div>
-    ${(f.nomClient || f.code) ? `<div class="ligne" dir="auto">🏷 <b>Client :</b> ${esc(f.nomClient || "")}${f.code ? ` (code <b>${esc(f.code)}</b>)` : ""}</div>` : ""}
+    <h2 dir="auto">${esc(titre(f))}</h2>
+    ${(f.code && f.code !== titre(f)) ? `<div class="ligne" dir="auto">🏷 <b>Code client :</b> ${esc(f.code)}</div>` : ""}
+    ${(f.nom && f.nom !== titre(f)) ? `<div class="ligne" dir="auto">🌾 <b>Ferme :</b> ${esc(f.nom)}</div>` : ""}
+    ${(f.localite || (position && aPos(f))) ? `<div class="ligne" dir="auto">📍 ${esc([f.localite, position && aPos(f) ? suivi(f).toFixed(1) + " km de vous" : ""].filter(Boolean).join(" · "))}</div>` : ""}
     ${f.contact || f.tel ? `<div class="ligne" dir="auto">👤 ${esc(f.contact || "")} ${f.tel ? `· <a href="tel:${esc(f.tel)}">${esc(f.tel)}</a>` : ""}</div>` : ""}
     ${f.reperes ? `<div class="repères" dir="auto">${esc(f.reperes)}</div>` : ""}
-    <a class="btn bloc" href="${lienGoogle(f)}" target="_blank" rel="noopener">🧭 Itinéraire (Google Maps)</a>
+    ${aPos(f) ? `<a class="btn bloc" href="${lienGoogle(f)}" target="_blank" rel="noopener">🧭 Itinéraire (Google Maps)</a>
     <a class="btn sec bloc" href="${lienWaze(f)}" target="_blank" rel="noopener">Ouvrir dans Waze</a>
-    <a class="btn sec bloc" href="geo:${f.lat},${f.lng}?q=${f.lat},${f.lng}(${encodeURIComponent(f.nom || "Ferme")})">Ouvrir dans l'appli de cartes</a>
+    <a class="btn sec bloc" href="geo:${f.lat},${f.lng}?q=${f.lat},${f.lng}(${encodeURIComponent(titre(f))})">Ouvrir dans l'appli de cartes</a>`
+      : `<div class="alerte">📍 Position GPS non renseignée${admin ? " : touchez « Modifier » pour l'ajouter." : "."}</div>`}
+    <a class="btn wa bloc" id="bWhats" href="https://wa.me/?text=${encodeURIComponent(texteDePartage(f))}" target="_blank" rel="noopener">💬 Partager sur WhatsApp</a>
+    <button class="btn sec bloc" id="bPartAutre" type="button">📤 Partager avec une autre application…</button>
     ${f.tel ? `<a class="btn sec bloc" href="tel:${esc(f.tel)}">📞 Appeler</a>` : ""}
     ${admin ? `<div class="actions" style="margin-top:14px"><button class="btn sec" id="bEdit">Modifier</button><button class="btn danger" id="bSuppr">Supprimer</button></div>` : ""}
     <button class="btn sec bloc" id="bFermeFiche">Fermer</button>`;
   $("dlgFiche").showModal();
   $("bFermeFiche").onclick = () => $("dlgFiche").close();
+  $("bPartAutre").onclick = async () => {
+    const t = texteDePartage(f), P = window.Capacitor && window.Capacitor.Plugins;
+    try {
+      if (P && P.Share) await P.Share.share({ text: t, dialogTitle: "Partager" });
+      else if (navigator.share) await navigator.share({ text: t });
+      else { await navigator.clipboard.writeText(t); alert("Texte copié."); }
+    } catch (e) { /* partage annulé */ }
+  };
   if (admin) {
     $("bEdit").onclick = () => { $("dlgFiche").close(); ouvrirForm(f); };
     $("bSuppr").onclick = () => {
-      if (confirm(`Supprimer « ${f.nom} » ?`)) { fermes = fermes.filter(x => x.id !== f.id); sauverLocal(); $("dlgFiche").close(); rafraichir(); }
+      if (confirm(`Supprimer « ${titre(f)} » ?`)) { fermes = fermes.filter(x => x.id !== f.id); sauverLocal(); $("dlgFiche").close(); rafraichir(); }
     };
   }
 }
@@ -227,9 +279,9 @@ function afficherCarte() {
   initCarte(); couche.clearLayers();
   const pts = [];
   fermes.forEach(f => {
-    if (isNaN(f.lat) || isNaN(f.lng)) return;
+    if (!aPos(f)) return;
     pts.push([f.lat, f.lng]);
-    L.marker([f.lat, f.lng]).addTo(couche).on("click", () => ouvrirFiche(f.id)).bindTooltip(f.nom || "");
+    L.marker([f.lat, f.lng]).addTo(couche).on("click", () => ouvrirFiche(f.id)).bindTooltip(titre(f));
   });
   if (position) { pts.push(position); L.circleMarker(position, { radius: 8, color: "#1565c0", fillOpacity: .9 }).addTo(couche); }
   setTimeout(() => { carte.invalidateSize(); if (pts.length) carte.fitBounds(pts, { padding: [40, 40], maxZoom: 14 }); }, 60);
@@ -247,6 +299,7 @@ function onglet(nom) {
 $("tabListe").onclick = () => onglet("liste");
 $("tabCarte").onclick = () => onglet("carte");
 $("recherche").addEventListener("input", afficherListe);
+$("btnSansPos").onclick = () => { filtreSansPos = !filtreSansPos; afficherListe(); };
 function rafraichir() { afficherListe(); if ($("vueCarte").style.display === "block") afficherCarte(); }
 
 // ====== Formulaire admin ======
@@ -271,7 +324,7 @@ function ouvrirForm(f) {
   if (markerPick) { cartePick.removeLayer(markerPick); markerPick = null; }
   setTimeout(() => {
     cartePick.invalidateSize();
-    if (f && !isNaN(f.lat)) placerPick(f.lat, f.lng, true); else cartePick.setView(position || CENTRE_DEFAUT, position ? 14 : 10);
+    if (f && aPos(f)) placerPick(f.lat, f.lng, true); else cartePick.setView(position || CENTRE_DEFAUT, position ? 14 : 10);
   }, 80);
 }
 $("btnAjout").onclick = () => ouvrirForm(null);
@@ -283,11 +336,12 @@ $("btnMaPos").onclick = () => {
   navigator.geolocation.getCurrentPosition(p => placerPick(p.coords.latitude, p.coords.longitude, true), () => alert("Position refusée ou introuvable."), { enableHighAccuracy: true, timeout: 15000 });
 };
 $("btnSauver").onclick = () => {
-  const nom = $("fNom").value.trim();
-  const lat = parseFloat($("fLat").value.replace(",", ".")), lng = parseFloat($("fLng").value.replace(",", "."));
-  if (!nom) return alert("Le nom est obligatoire.");
-  if (isNaN(lat) || isNaN(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return alert("Position GPS invalide.");
-  const f = { id: enEdition || uid(), nom, code: $("fCode").value.trim(), nomClient: $("fNomClient").value.trim(), localite: $("fLocalite").value.trim(), contact: $("fContact").value.trim(), tel: $("fTel").value.trim(), reperes: $("fReperes").value.trim(), lat, lng };
+  const nom = $("fNom").value.trim(), code = $("fCode").value.trim(), nomClient = $("fNomClient").value.trim();
+  let lat = parseFloat($("fLat").value.replace(",", ".")), lng = parseFloat($("fLng").value.replace(",", "."));
+  if (!nom && !nomClient && !code) return alert("Indiquez au moins le nom de la ferme, le nom client ou le code client.");
+  if (isNaN(lat) && isNaN(lng)) { lat = null; lng = null; }
+  else if (isNaN(lat) || isNaN(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return alert("Position GPS invalide.");
+  const f = { id: enEdition || uid(), nom, code, nomClient, localite: $("fLocalite").value.trim(), contact: $("fContact").value.trim(), tel: $("fTel").value.trim(), reperes: $("fReperes").value.trim(), lat, lng };
   const i = fermes.findIndex(x => x.id === f.id);
   if (i >= 0) fermes[i] = f; else fermes.push(f);
   sauverLocal(); $("dlgForm").close(); rafraichir();
@@ -328,10 +382,10 @@ async function telecharger(nom, contenu, type) {
   a.download = nom; document.body.appendChild(a); a.click(); a.remove();
 }
 $("mExportJson").onclick = () => telecharger("fermes.json", JSON.stringify(fermes, null, 2), "application/json");
-const COLS = ["nom", "localite", "contact", "tel", "reperes", "lat", "lng", "code", "nomClient"];
+const COLS = ["code", "nomClient", "nom", "localite", "contact", "tel", "reperes", "lat", "lng"];
 $("mExportCsv").onclick = () => {
   const cell = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
-  const lignes = [["nom","localite","contact","telephone","reperes","lat","lng","code_client","nom_client"].join(";"), ...fermes.map(f => COLS.map(c => cell(f[c])).join(";"))];
+  const lignes = [["code_client","nom_client","nom","localite","contact","telephone","reperes","lat","lng"].join(";"), ...fermes.map(f => COLS.map(c => cell(f[c])).join(";"))];
   telecharger("fermes.csv", "\ufeff" + lignes.join("\r\n"), "text/csv;charset=utf-8");
 };
 $("mImportCsv").onclick = () => $("fichierCsv").click();
@@ -349,28 +403,56 @@ function parseCsv(txt) {
   if (cur || row.length) { row.push(cur); rows.push(row); }
   return rows.filter(r => r.some(x => x.trim()));
 }
-$("fichierCsv").addEventListener("change", async e => {
-  const fichier = e.target.files[0]; if (!fichier) return;
-  const txt = (await fichier.text()).replace(/^\ufeff/, "");
-  e.target.value = "";
-  if (txt.trim().startsWith("[")) {
-    let data; try { data = JSON.parse(txt); } catch { return alert("Fichier JSON illisible."); }
-    const ok = data.filter(f => f && f.nom && !isNaN(parseFloat(f.lat)) && !isNaN(parseFloat(f.lng)));
-    if (!ok.length) return alert("Aucune ferme valide dans ce fichier.");
-    if (!confirm(`Remplacer la liste actuelle par ces ${ok.length} ferme(s) ?`)) return;
-    fermes = ok.map(f => ({ id: f.id || uid(), nom: f.nom, code: f.code || "", nomClient: f.nomClient || "", localite: f.localite || "", contact: f.contact || "", tel: f.tel || "", reperes: f.reperes || "", lat: parseFloat(f.lat), lng: parseFloat(f.lng) }));
-    sauverLocal(); rafraichir(); $("dlgMenu").close(); return;
-  }
-  const rows = parseCsv(txt);
-  let ajoutees = 0, ignorees = 0;
+function importerLignes(rows) {
+  const norm = s => String(s ?? "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]/g, "");
+  const ALIAS = { nom: "nom", nomferme: "nom", ferme: "nom", localite: "localite", douar: "localite", contact: "contact",
+    telephone: "tel", tel: "tel", reperes: "reperes", lat: "lat", latitude: "lat", lng: "lng", lon: "lng", long: "lng", longitude: "lng",
+    codeclient: "code", code: "code", nomclient: "nomClient", client: "nomClient",
+    gps: "gps", position: "gps", coordonnees: "gps", coordonnes: "gps", localisation: "gps", lien: "gps", maps: "gps", googlemaps: "gps" };
+  let idx = (rows[0] || []).map(c => ALIAS[norm(c)] || null);
+  if (idx.filter(Boolean).length < 2) idx = ["code", "nomClient", "nom", "localite", "contact", "tel", "reperes", "lat", "lng"];
+  let ajoutees = 0, sansGps = 0, doublons = 0, ignorees = 0;
   rows.slice(1).forEach(r => {
-    const [nom, localite, contact, tel, reperes, lat, lng, code, nomClient] = r.map(x => (x || "").trim());
-    const la = parseFloat((lat || "").replace(",", ".")), ln = parseFloat((lng || "").replace(",", "."));
-    if (!nom || isNaN(la) || isNaN(ln)) { ignorees++; return; }
-    fermes.push({ id: uid(), nom, code: code || "", nomClient: nomClient || "", localite, contact, tel, reperes, lat: la, lng: ln }); ajoutees++;
+    const o = {}; idx.forEach((k, i) => { if (k && !(k in o)) o[k] = String(r[i] ?? "").trim(); });
+    let la = parseFloat((o.lat || "").replace(",", ".")), ln = parseFloat((o.lng || "").replace(",", "."));
+    if ((isNaN(la) || isNaN(ln)) && o.gps) { const c = parseCoords(o.gps); if (c) { la = c[0]; ln = c[1]; } }
+    if (isNaN(la) || isNaN(ln) || Math.abs(la) > 90 || Math.abs(ln) > 180) { la = null; ln = null; }
+    if (!o.nom && !o.nomClient && !o.code) { ignorees++; return; }
+    const deja = fermes.some(x => (x.code || "") === (o.code || "") && (x.nomClient || "") === (o.nomClient || "") && (x.nom || "") === (o.nom || "") && (x.lat ?? null) === la && (x.lng ?? null) === ln);
+    if (deja) { doublons++; return; }
+    fermes.push({ id: uid(), nom: o.nom || "", code: o.code || "", nomClient: o.nomClient || "", localite: o.localite || "", contact: o.contact || "", tel: o.tel || "", reperes: o.reperes || "", lat: la, lng: ln });
+    ajoutees++; if (la === null) sansGps++;
   });
   sauverLocal(); rafraichir(); $("dlgMenu").close();
-  alert(`${ajoutees} ferme(s) ajoutée(s)${ignorees ? `, ${ignorees} ligne(s) ignorée(s) (nom ou GPS manquant)` : ""}.`);
+  alert(`${ajoutees} ligne(s) ajoutée(s)` + (sansGps ? ` (dont ${sansGps} sans position GPS, à compléter plus tard)` : "") +
+    (doublons ? `, ${doublons} doublon(s) ignoré(s)` : "") + (ignorees ? `, ${ignorees} ligne(s) vide(s) ignorée(s)` : "") + ".");
+}
+$("fichierCsv").addEventListener("change", async e => {
+  const fichier = e.target.files[0]; if (!fichier) return;
+  e.target.value = "";
+  const buf = await fichier.arrayBuffer();
+  const o = new Uint8Array(buf);
+  if ((o[0] === 0x50 && o[1] === 0x4B) || (o[0] === 0xD0 && o[1] === 0xCF)) { // fichier Excel (.xlsx / .xls)
+    if (!window.XLSX) return alert("Lecture des fichiers Excel indisponible. Enregistrez le fichier en CSV.");
+    try {
+      const wb = XLSX.read(buf, { type: "array" });
+      const feuille = wb.SheetNames.includes("Fermes") ? "Fermes" : wb.SheetNames[0];
+      const rows = XLSX.utils.sheet_to_json(wb.Sheets[feuille], { header: 1, raw: false, defval: "" }).filter(r => r.some(x => String(x ?? "").trim()));
+      return importerLignes(rows);
+    } catch (err) { return alert("Fichier Excel illisible : " + ((err && err.message) || err)); }
+  }
+  let txt; try { txt = new TextDecoder("utf-8", { fatal: true }).decode(buf); } catch { txt = new TextDecoder("windows-1252").decode(buf); }
+  txt = txt.replace(/^﻿/, "");
+  if (txt.trim().startsWith("[")) {
+    let data; try { data = JSON.parse(txt); } catch { return alert("Fichier JSON illisible."); }
+    const ok = data.filter(f => f && (f.nom || f.nomClient || f.code));
+    if (!ok.length) return alert("Aucune ferme valide dans ce fichier.");
+    if (!confirm(`Remplacer la liste actuelle par ces ${ok.length} ligne(s) ?`)) return;
+    fermes = ok.map(f => { const la = parseFloat(f.lat), ln = parseFloat(f.lng), p = !isNaN(la) && !isNaN(ln);
+      return { id: f.id || uid(), nom: f.nom || "", code: f.code || "", nomClient: f.nomClient || "", localite: f.localite || "", contact: f.contact || "", tel: f.tel || "", reperes: f.reperes || "", lat: p ? la : null, lng: p ? ln : null }; });
+    sauverLocal(); rafraichir(); $("dlgMenu").close(); return;
+  }
+  importerLignes(parseCsv(txt));
 });
 $("mReset").onclick = async () => {
   if (!confirm("Effacer les modifications locales et recharger fermes.json ?")) return;
