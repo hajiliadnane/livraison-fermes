@@ -30,12 +30,16 @@ jobs:
         run: |
           sed -i 's#</manifest>#    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n</manifest>#' android/app/src/main/AndroidManifest.xml
 
-      - name: Générer les icônes
-        run: npx --yes @capacitor/assets generate --android --iconBackgroundColor '#2f7d32' --iconBackgroundColorDark '#2f7d32'
-        continue-on-error: true
+      - name: Installer les icônes GoTo
+        run: cp -r icons-android/res/* android/app/src/main/res/
 
       - name: Synchroniser les fichiers web
         run: npx cap sync android
+
+      - name: Utiliser la clé de signature fixe (mises à jour sans désinstaller)
+        run: |
+          mkdir -p ~/.android
+          cp debug.keystore ~/.android/debug.keystore
 
       - name: Compiler l'APK
         working-directory: android
