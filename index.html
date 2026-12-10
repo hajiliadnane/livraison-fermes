@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#2f7d32">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon.svg">
-<title>Fermes – Livraisons</title>
+<title>CAP</title>
 <link rel="stylesheet" href="lib/leaflet.css">
 <style>
 :root{--vert:#2f7d32;--vert-fonce:#1f5a23;--fond:#f4f6f1;--carte:#fff;--texte:#1d2a1d;--gris:#667066;--bord:#dfe5da;--rouge:#c62828}
@@ -14,7 +14,8 @@
 html,body{margin:0;height:100%}
 body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--fond);color:var(--texte);display:flex;flex-direction:column;-webkit-tap-highlight-color:transparent}
 header{background:var(--vert);color:#fff;padding:calc(env(safe-area-inset-top) + 10px) 14px 10px;display:flex;align-items:center;gap:10px}
-header h1{font-size:18px;margin:0;flex:1}
+header h1{font-size:19px;margin:0;flex:1;display:flex;align-items:center;gap:10px;letter-spacing:4px;font-weight:800}
+.logo{width:34px;height:34px;border-radius:9px;box-shadow:0 1px 4px rgba(0,0,0,.3)}
 header button{background:rgba(255,255,255,.18);color:#fff;border:0;border-radius:8px;padding:8px 10px;font-size:14px}
 .badge-admin{background:#ffb300;color:#3b2a00;font-size:12px;font-weight:700;padding:3px 8px;border-radius:99px;display:none}
 body.admin .badge-admin{display:inline-block}
@@ -30,7 +31,7 @@ main{flex:1;min-height:0;position:relative}
 .ferme{background:var(--carte);border:1px solid var(--bord);border-radius:12px;padding:12px;margin-bottom:10px;display:flex;gap:10px;align-items:center}
 .ferme .info{flex:1;min-width:0}
 .ferme .nom{font-weight:700;font-size:16px}
-.ferme .sous{color:var(--gris);font-size:13px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ferme .sous{color:var(--gris);font-size:13px;margin-top:2px;overflow-wrap:anywhere}
 .ferme .dist{font-size:12px;color:var(--vert-fonce);font-weight:600;margin-top:4px}
 a.btn{text-decoration:none}
 .btn{border:0;border-radius:10px;padding:11px 14px;font-size:15px;font-weight:600;background:var(--vert);color:#fff}
@@ -54,12 +55,15 @@ label{display:block;font-size:13px;color:var(--gris);margin:10px 0 4px}
 .deux{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 #mapPick{height:200px;border-radius:10px;margin-top:8px;border:1px solid var(--bord)}
 .petit{font-size:12px;color:var(--gris);margin-top:4px}
-.nopos{font-size:12px;font-weight:600;color:#8a5a00;background:#fff3cd;border-radius:8px;padding:6px 8px;white-space:nowrap}
+.nopos{font-size:12px;font-weight:600;color:#8a5a00;background:#fff3cd;border-radius:15px;padding:0 10px;white-space:nowrap;height:54px;display:flex;align-items:center}
 .alerte{background:#fff3cd;color:#6b4a00;border-radius:10px;padding:10px;margin:10px 0;font-size:14px}
 .btn.wa{background:#25d366;color:#073b1a}
 .acts{display:flex;gap:8px;align-items:stretch}
 .btn.mini{padding:6px 8px;min-width:62px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;font-size:17px}
 .btn.mini small{font-size:10px;font-weight:600}
+.ico{width:18px;height:18px;vertical-align:-3px;margin-right:8px}
+.btn.ib{width:54px;height:54px;padding:0;display:flex;align-items:center;justify-content:center;border-radius:15px;box-shadow:0 2px 0 rgba(0,0,0,.22)}
+.btn.ib .ico{width:27px;height:27px;margin:0;vertical-align:0}
 #btnSansPos{display:none;border:1px solid var(--bord);background:#fff3cd;color:#6b4a00;border-radius:10px;padding:0 10px;font-size:13px;font-weight:600;white-space:nowrap}
 body.admin #btnSansPos{display:block}
 #btnSansPos.actif{background:#ffb300;color:#3b2a00}
@@ -67,11 +71,11 @@ body.admin #btnSansPos{display:block}
 </head>
 <body>
 <header>
-  <h1>🌾 Fermes</h1>
+  <h1><img class="logo" src="icon.svg" alt="">CAP</h1>
   <span class="badge-admin">ADMIN</span>
   <button id="btnMenu" aria-label="Menu">⋮</button>
 </header>
-<div class="barre"><input id="recherche" type="search" placeholder="Rechercher une ferme, un client, un code…"><button id="btnSansPos" type="button">📍 À placer</button></div>
+<div class="barre"><input id="recherche" type="search" placeholder="Rechercher un client, un lieu, un code…"><button id="btnSansPos" type="button">📍 À placer</button></div>
 <div class="onglets">
   <button id="tabListe" class="actif">Liste</button>
   <button id="tabCarte">Carte</button>
@@ -79,7 +83,7 @@ body.admin #btnSansPos{display:block}
 <main>
   <div id="vueListe"></div>
   <div id="vueCarte"><div id="map"></div></div>
-  <button class="fab" id="btnAjout" aria-label="Ajouter une ferme">+</button>
+  <button class="fab" id="btnAjout" aria-label="Ajouter un lieu">+</button>
 </main>
 
 <!-- Fiche ferme -->
@@ -87,12 +91,12 @@ body.admin #btnSansPos{display:block}
 
 <!-- Formulaire admin -->
 <dialog id="dlgForm"><div class="dlg">
-  <h2 id="titreForm">Nouvelle ferme</h2>
+  <h2 id="titreForm">Nouveau lieu</h2>
   <div class="deux">
     <div><label>Code client</label><input id="fCode" autocapitalize="characters"></div>
     <div><label>Nom client</label><input id="fNomClient"></div>
   </div>
-  <label>Nom de la ferme</label><input id="fNom">
+  <label>Nom du lieu (ferme, hôtel, magasin…)</label><input id="fNom">
   <div class="deux">
     <div><label>Localité / douar</label><input id="fLocalite"></div>
     <div><label>Contact sur place</label><input id="fContact"></div>
@@ -107,7 +111,7 @@ body.admin #btnSansPos{display:block}
   </div>
   <input id="fColle" style="margin-top:8px" placeholder="Ou collez un lien Google Maps / « 34.26, -6.58 »">
   <div class="actions"><button class="btn sec" id="btnMaPos" type="button">📍 Ma position</button></div>
-  <div class="petit">Vous pouvez aussi toucher la carte pour placer la ferme.</div>
+  <div class="petit">Vous pouvez aussi toucher la carte pour placer le lieu.</div>
   <div id="mapPick"></div>
   <div class="actions" style="margin-top:14px">
     <button class="btn sec" id="btnAnnuler" type="button">Annuler</button>
@@ -123,11 +127,11 @@ body.admin #btnSansPos{display:block}
   <input type="file" id="fichierCsv" hidden>
   <button class="btn sec bloc" id="mAdmin"></button>
   <div id="menuAdmin" style="display:none">
-    <button class="btn sec bloc" id="mExportJson">📤 Partager la liste (fermes.json)</button>
+    <button class="btn sec bloc" id="mExportJson">📤 Partager la liste</button>
     <button class="btn sec bloc" id="mExportCsv">📤 Partager en CSV (Excel)</button>
-    <div class="petit">Colonnes Excel/CSV : code_client, nom_client, nom, localite, contact, telephone, reperes, gps (collez « 33.998002, -6.748433 » depuis Google Maps ; le GPS peut rester vide).<br>Pour mettre à jour les livreurs : partagez la liste (WhatsApp…), ils l'ouvrent avec « Importer une liste ».</div>
+    <div class="petit">Colonnes Excel/CSV : code_client, nom_client, lieu, localite, contact, telephone, reperes, gps (collez « 33.998002, -6.748433 » depuis Google Maps ; le GPS peut rester vide).<br>Pour mettre à jour les livreurs : partagez la liste (WhatsApp…), ils l'ouvrent avec « Importer une liste ».</div>
   </div>
-  <div class="petit" style="text-align:center">Version 1.7 (décembre 2026)</div>
+  <div class="petit" style="text-align:center">Version 1.9 (décembre 2026)</div>
   <button class="btn sec bloc" id="mFermer">Fermer</button>
 </div></dialog>
 
@@ -179,6 +183,8 @@ function parseCoords(txt) {
   const n = txt.match(/(-?\d{1,2}[.,]\d{3,})\s*[,;]?\s*(-?\d{1,3}[.,]\d{3,})/);
   return n ? [parseFloat(n[1].replace(",", ".")), parseFloat(n[2].replace(",", "."))] : null;
 }
+const ICO_NAV = '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>';
+const ICO_SHARE = '<svg class="ico" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-linecap="round"><circle cx="5.2" cy="12" r="3.7" stroke="none"/><circle cx="18.6" cy="5" r="3.3" stroke="none"/><circle cx="18.6" cy="19" r="3.3" stroke="none"/><path d="M5.2 12L18.6 5M5.2 12L18.6 19" fill="none" stroke-width="2.8"/></svg>';
 const aPos = f => Number.isFinite(f.lat) && Number.isFinite(f.lng);
 const titre = f => f.nomClient || f.nom || f.code || "Sans nom";
 function suivi(f) { return aPos(f) ? distanceKm(position, [f.lat, f.lng]) : Infinity; }
@@ -186,8 +192,8 @@ let filtreSansPos = false;
 function texteDePartage(f) {
   const l = ["*" + titre(f) + "*"];
   if (f.code && f.code !== titre(f)) l.push("Code client : " + f.code);
-  if (f.nom && f.nom !== titre(f)) l.push("🌾 Ferme : " + f.nom);
-  if (f.localite) l.push("📍 " + f.localite);
+  if (f.nom && f.nom !== titre(f)) l.push("📍 Lieu : " + f.nom);
+  if (f.localite) l.push("🗺️ " + f.localite);
   if (f.contact || f.tel) l.push("👤 " + [f.contact, f.tel].filter(Boolean).join(" · "));
   if (f.reperes) l.push("ℹ️ " + f.reperes);
   if (aPos(f)) l.push("🧭 https://www.google.com/maps?q=" + f.lat + "," + f.lng);
@@ -214,15 +220,15 @@ function afficherListe() {
       <div class="info">
         <div class="nom" dir="auto">${esc(t)}</div>
         ${ligne2 ? `<div class="sous" dir="auto">${esc(ligne2)}</div>` : ""}
-        ${(f.nom && f.nom !== t) ? `<div class="sous" dir="auto">🌾 ${esc(f.nom)}</div>` : ""}
+        ${(f.nom && f.nom !== t) ? `<div class="sous" dir="auto">📍 ${esc(f.nom)}</div>` : ""}
         ${position && aPos(f) ? `<div class="dist">${suivi(f).toFixed(1)} km</div>` : ""}
       </div>
       <div class="acts">
-        ${aPos(f) ? `<a class="btn" href="${lienGoogle(f)}" target="_blank" rel="noopener" data-nav="1">Y aller</a>` : `<span class="nopos">📍 à placer</span>`}
-        <a class="btn wa mini" href="https://wa.me/?text=${encodeURIComponent(texteDePartage(f))}" target="_blank" rel="noopener" data-nav="1" aria-label="Partager sur WhatsApp">💬<small>Partager</small></a>
+        ${aPos(f) ? `<a class="btn ib" href="${lienGoogle(f)}" target="_blank" rel="noopener" data-nav="1" aria-label="Y aller" title="Y aller">${ICO_NAV}</a>` : `<span class="nopos">📍 à placer</span>`}
+        <a class="btn wa ib" href="https://wa.me/?text=${encodeURIComponent(texteDePartage(f))}" target="_blank" rel="noopener" data-nav="1" aria-label="Partager" title="Partager">${ICO_SHARE}</a>
       </div>
     </div>`; }).join("") :
-    `<div class="vide">${fermes.length ? "Aucun résultat." : "Aucune ferme enregistrée."}${admin ? "<br>Touchez + pour en ajouter." : ""}</div>`;
+    `<div class="vide">${fermes.length ? "Aucun résultat." : "Aucun lieu enregistré."}${admin ? "<br>Touchez + pour en ajouter." : ""}</div>`;
 }
 $("vueListe").addEventListener("click", e => {
   if (e.target.closest("[data-nav]")) return;
@@ -237,16 +243,16 @@ function ouvrirFiche(id) {
   $("contenuFiche").innerHTML = `
     <h2 dir="auto">${esc(titre(f))}</h2>
     ${(f.code && f.code !== titre(f)) ? `<div class="ligne" dir="auto">🏷 <b>Code client :</b> ${esc(f.code)}</div>` : ""}
-    ${(f.nom && f.nom !== titre(f)) ? `<div class="ligne" dir="auto">🌾 <b>Ferme :</b> ${esc(f.nom)}</div>` : ""}
-    ${(f.localite || (position && aPos(f))) ? `<div class="ligne" dir="auto">📍 ${esc([f.localite, position && aPos(f) ? suivi(f).toFixed(1) + " km de vous" : ""].filter(Boolean).join(" · "))}</div>` : ""}
+    ${(f.nom && f.nom !== titre(f)) ? `<div class="ligne" dir="auto">📍 <b>Lieu :</b> ${esc(f.nom)}</div>` : ""}
+    ${(f.localite || (position && aPos(f))) ? `<div class="ligne" dir="auto">🗺️ ${esc([f.localite, position && aPos(f) ? suivi(f).toFixed(1) + " km de vous" : ""].filter(Boolean).join(" · "))}</div>` : ""}
     ${f.contact || f.tel ? `<div class="ligne" dir="auto">👤 ${esc(f.contact || "")} ${f.tel ? `· <a href="tel:${esc(f.tel)}">${esc(f.tel)}</a>` : ""}</div>` : ""}
     ${f.reperes ? `<div class="repères" dir="auto">${esc(f.reperes)}</div>` : ""}
-    ${aPos(f) ? `<a class="btn bloc" href="${lienGoogle(f)}" target="_blank" rel="noopener">🧭 Itinéraire (Google Maps)</a>
+    ${aPos(f) ? `<a class="btn bloc" href="${lienGoogle(f)}" target="_blank" rel="noopener">${ICO_NAV}Itinéraire (Google Maps)</a>
     <a class="btn sec bloc" href="${lienWaze(f)}" target="_blank" rel="noopener">Ouvrir dans Waze</a>
     <a class="btn sec bloc" href="geo:${f.lat},${f.lng}?q=${f.lat},${f.lng}(${encodeURIComponent(titre(f))})">Ouvrir dans l'appli de cartes</a>`
       : `<div class="alerte">📍 Position GPS non renseignée${admin ? " : touchez « Modifier » pour l'ajouter." : "."}</div>`}
-    <a class="btn wa bloc" id="bWhats" href="https://wa.me/?text=${encodeURIComponent(texteDePartage(f))}" target="_blank" rel="noopener">💬 Partager sur WhatsApp</a>
-    <button class="btn sec bloc" id="bPartAutre" type="button">📤 Partager avec une autre application…</button>
+    <a class="btn wa bloc" id="bWhats" href="https://wa.me/?text=${encodeURIComponent(texteDePartage(f))}" target="_blank" rel="noopener">${ICO_SHARE}Partager sur WhatsApp</a>
+    <button class="btn sec bloc" id="bPartAutre" type="button">${ICO_SHARE}Partager avec une autre application…</button>
     ${f.tel ? `<a class="btn sec bloc" href="tel:${esc(f.tel)}">📞 Appeler</a>` : ""}
     ${admin ? `<div class="actions" style="margin-top:14px"><button class="btn sec" id="bEdit">Modifier</button><button class="btn danger" id="bSuppr">Supprimer</button></div>` : ""}
     <button class="btn sec bloc" id="bFermeFiche">Fermer</button>`;
@@ -311,7 +317,7 @@ function placerPick(lat, lng, centrer) {
 }
 function ouvrirForm(f) {
   enEdition = f ? f.id : null;
-  $("titreForm").textContent = f ? "Modifier la ferme" : "Nouvelle ferme";
+  $("titreForm").textContent = f ? "Modifier le lieu" : "Nouveau lieu";
   $("fNom").value = f?.nom || ""; $("fCode").value = f?.code || ""; $("fNomClient").value = f?.nomClient || ""; $("fLocalite").value = f?.localite || ""; $("fContact").value = f?.contact || "";
   $("fTel").value = f?.tel || ""; $("fReperes").value = f?.reperes || "";
   $("fLat").value = f?.lat ?? ""; $("fLng").value = f?.lng ?? ""; $("fColle").value = "";
@@ -338,7 +344,7 @@ $("btnMaPos").onclick = () => {
 $("btnSauver").onclick = () => {
   const nom = $("fNom").value.trim(), code = $("fCode").value.trim(), nomClient = $("fNomClient").value.trim();
   let lat = parseFloat($("fLat").value.replace(",", ".")), lng = parseFloat($("fLng").value.replace(",", "."));
-  if (!nom && !nomClient && !code) return alert("Indiquez au moins le nom de la ferme, le nom client ou le code client.");
+  if (!nom && !nomClient && !code) return alert("Indiquez au moins le nom du lieu, le nom client ou le code client.");
   if (isNaN(lat) && isNaN(lng)) { lat = null; lng = null; }
   else if (isNaN(lat) || isNaN(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return alert("Position GPS invalide.");
   const f = { id: enEdition || uid(), nom, code, nomClient, localite: $("fLocalite").value.trim(), contact: $("fContact").value.trim(), tel: $("fTel").value.trim(), reperes: $("fReperes").value.trim(), lat, lng };
@@ -405,7 +411,7 @@ function parseCsv(txt) {
 }
 function importerLignes(rows) {
   const norm = s => String(s ?? "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]/g, "");
-  const ALIAS = { nom: "nom", nomferme: "nom", ferme: "nom", localite: "localite", douar: "localite", contact: "contact",
+  const ALIAS = { nom: "nom", nomferme: "nom", ferme: "nom", lieu: "nom", nomlieu: "nom", nomdulieu: "nom", etablissement: "nom", nometablissement: "nom", localite: "localite", douar: "localite", contact: "contact",
     telephone: "tel", tel: "tel", reperes: "reperes", lat: "lat", latitude: "lat", lng: "lng", lon: "lng", long: "lng", longitude: "lng",
     codeclient: "code", code: "code", nomclient: "nomClient", client: "nomClient",
     gps: "gps", position: "gps", coordonnees: "gps", coordonnes: "gps", localisation: "gps", lien: "gps", maps: "gps", googlemaps: "gps" };
@@ -446,7 +452,7 @@ $("fichierCsv").addEventListener("change", async e => {
   if (txt.trim().startsWith("[")) {
     let data; try { data = JSON.parse(txt); } catch { return alert("Fichier JSON illisible."); }
     const ok = data.filter(f => f && (f.nom || f.nomClient || f.code));
-    if (!ok.length) return alert("Aucune ferme valide dans ce fichier.");
+    if (!ok.length) return alert("Aucune ligne valide dans ce fichier.");
     if (!confirm(`Remplacer la liste actuelle par ces ${ok.length} ligne(s) ?`)) return;
     fermes = ok.map(f => { const la = parseFloat(f.lat), ln = parseFloat(f.lng), p = !isNaN(la) && !isNaN(ln);
       return { id: f.id || uid(), nom: f.nom || "", code: f.code || "", nomClient: f.nomClient || "", localite: f.localite || "", contact: f.contact || "", tel: f.tel || "", reperes: f.reperes || "", lat: p ? la : null, lng: p ? ln : null }; });
@@ -455,7 +461,7 @@ $("fichierCsv").addEventListener("change", async e => {
   importerLignes(parseCsv(txt));
 });
 $("mReset").onclick = async () => {
-  if (!confirm("Effacer les modifications locales et recharger fermes.json ?")) return;
+  if (!confirm("Effacer les modifications locales et recharger la liste d'origine ?")) return;
   localStorage.removeItem(CLE_LOCAL); await charger(); rafraichir(); $("dlgMenu").close();
 };
 

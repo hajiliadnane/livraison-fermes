@@ -1,6 +1,6 @@
 {
   "appId": "ma.fermes.livraisons",
-  "appName": "Fermes",
+  "appName": "CAP",
   "webDir": "www",
   "server": {
     "androidScheme": "https"
