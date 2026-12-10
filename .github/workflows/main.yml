@@ -30,8 +30,27 @@ jobs:
         run: |
           sed -i 's#</manifest>#    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n</manifest>#' android/app/src/main/AndroidManifest.xml
 
-      - name: Installer les icônes GoTo
-        run: cp -r icons-android/res/* android/app/src/main/res/
+      - name: Fabriquer les icônes GoTo
+        run: |
+          pip install --break-system-packages pillow
+          python3 - <<'PYEOF'
+          import os
+          from PIL import Image, ImageDraw
+          only=Image.open('icon-only.png').convert('RGBA')
+          fg=Image.open('icon-foreground.png').convert('RGBA')
+          R='android/app/src/main/res'
+          for d,l,a in [('mdpi',48,108),('hdpi',72,162),('xhdpi',96,216),('xxhdpi',144,324),('xxxhdpi',192,432)]:
+              p=f'{R}/mipmap-{d}'; os.makedirs(p,exist_ok=True)
+              s=only.resize((l,l),Image.LANCZOS)
+              m=Image.new('L',(l*4,l*4),0); ImageDraw.Draw(m).rounded_rectangle([0,0,l*4-1,l*4-1],int(l*0.8),fill=255)
+              q=s.copy(); q.putalpha(m.resize((l,l),Image.LANCZOS)); q.save(f'{p}/ic_launcher.png')
+              m2=Image.new('L',(l*4,l*4),0); ImageDraw.Draw(m2).ellipse([0,0,l*4-1,l*4-1],fill=255)
+              r=s.copy(); r.putalpha(m2.resize((l,l),Image.LANCZOS)); r.save(f'{p}/ic_launcher_round.png')
+              fg.resize((a,a),Image.LANCZOS).save(f'{p}/ic_launcher_foreground.png')
+          os.makedirs(f'{R}/values',exist_ok=True)
+          open(f'{R}/values/ic_launcher_background.xml','w').write('<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#1F5A23</color>\n</resources>\n')
+          print("icones ok")
+          PYEOF
 
       - name: Synchroniser les fichiers web
         run: npx cap sync android
